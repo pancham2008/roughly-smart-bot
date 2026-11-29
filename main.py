@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.generate_art import create_thumbnail, create_title_card, generate_mascot_reference, generate_paint_panel
+from src.generate_art import create_thumbnail, create_title_card, fetch_stock_photo, generate_mascot_reference, generate_paint_panel
 from src.generate_script import generate_longform_script, load_used_topics, save_used_topic
 from src.generate_voice import synthesize_clip
 from src.notify_telegram import send_telegram
@@ -70,6 +70,8 @@ def main() -> int:
         voice = str(cfg.get("voice", "en-US-AndrewMultilingualNeural"))
         segments: list[tuple[Path, Path, Path | None, float]] = []
         panel_idx = 0
+        used_stock_urls: set[str] = set()
+        stock_count = 0
 
         for entry in script["entries"]:
             num = int(entry.get("number", 1))
@@ -91,8 +93,17 @@ def main() -> int:
                 img_p = work_dir / f"beat_{panel_idx:03d}.jpg"
                 delivery = str(beat.get("delivery", "setup"))
                 framing = str(beat.get("framing", "left_third"))
+                vtype = str(beat.get("visual_type", "paint_mascot"))
+                squery = str(beat.get("stock_query", "")).strip()
                 dur = synthesize_clip(narration, aud_p, ass_path=ass_p, primary_voice=voice, delivery=delivery)
-                generate_paint_panel(paint_p, img_p, mascot_bytes=mascot_bytes, seed=base_seed + panel_idx, label=f"panel_{panel_idx}", framing=framing)
+
+                got_stock = None
+                if vtype == "stock_photo" and squery:
+                    got_stock = fetch_stock_photo(squery, img_p, used_stock_urls, label=f"panel_{panel_idx}")
+                if got_stock:
+                    stock_count += 1
+                else:
+                    generate_paint_panel(paint_p, img_p, mascot_bytes=mascot_bytes, seed=base_seed + panel_idx, label=f"panel_{panel_idx}", framing=framing)
                 segments.append((img_p, aud_p, ass_p, dur))
                 time.sleep(0.8)
 
