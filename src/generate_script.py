@@ -1,4 +1,4 @@
-"""Generate 8-10 Min MS-Paint Countdown Scripts with 9 Skills + Kallaway Rehooks + Phase 2 (Ticking Clock, Chekhov's Gun, 80/20 Analytics)."""
+"""Generate Natural, Witty, Real-World 7-9 Min MS-Paint Countdown Scripts (All 9 Skills + Kallaway + Phase 2, Zero AI Slop)."""
 
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ from src.utils import atomic_write_json, get_logger, safe_read_json
 logger = get_logger("paint_script")
 
 PILLARS = {
-    "one_dumb_mistake": "Real historical or everyday stories of people who ruined their entire fortune, mission, or life with ONE absurdly simple mistake.",
-    "bizarre_survival": "Unbelievable real-world survival stories where ordinary people survived impossible odds using sheer luck or chaotic decisions.",
-    "deadliest_everyday": "What it is actually like to encounter the world's strangest, deadliest, or most bizarre foods, creatures, or natural phenomena (2nd-person 'You' POV).",
-    "worst_disasters_karma": "History's funniest, wildest engineering disasters, scams that backfired instantly, or arrogant villains getting instant karma.",
-    "weird_science_body": "Absurd real-world medical anomalies, extreme environments, or bizarre scientific experiments that went hilariously off the rails.",
+    "real_deadly_mistakes": "TRUE, verifiable historical stories of real people, explorers, emperors, or inventors who caused massive disasters with ONE absurdly simple mistake.",
+    "real_deadliest_foods_animals": "TRUE scientific breakdowns (in 2nd-person 'You' POV, like Maybe Smart) of what actually happens to your body when you eat the world's deadliest foods or encounter bizarre venomous creatures.",
+    "real_bizarre_survival": "TRUE documented survival stories (with real names, years, and places) where ordinary people survived impossible situations.",
+    "real_weird_history_karma": "TRUE historical scams, arrogant rulers, or wild engineering failures that backfired in the funniest, most ironic ways.",
+    "real_weird_science_experiments": "TRUE bizarre scientific experiments and extreme environments (deep sea, space, volcanoes) explained with witty everyday comparisons.",
 }
 
 
@@ -32,7 +32,6 @@ def save_used_topic(path: Path, topic: str) -> None:
 
 
 def choose_pillar_80_20(history: list[dict[str, Any]] | None = None) -> str:
-    """80/20 Winner-Pillar Analytics: Double down on highest-view pillar 80% of the time once data exists."""
     if history and random.random() < 0.80:
         scores: dict[str, list[float]] = {}
         for item in history:
@@ -54,49 +53,54 @@ def generate_longform_script(
     pillar = choose_pillar_80_20(history)
     avoid = "\n".join(f"- {t}" for t in used_topics[-40:]) if used_topics else "None yet."
 
-    prompt = f"""Write ONE viral 8-to-10 minute YouTube Long-Form MS-Paint Explainer script in the exact witty style of Sam O'Nella / Maybe Smart / Casually Explained!
+    prompt = f"""Write ONE unforgettable, hilarious, TRUE 7-to-9 minute YouTube Long-Form MS-Paint Explainer script in the exact conversational style of Sam O'Nella / Maybe Smart / Casually Explained!
 
 PILLAR: {pillar} — {PILLARS[pillar]}
 
 PREVIOUSLY COVERED (NEVER REPEAT):
 {avoid}
 
-MANDATORY 9-SKILL + KALLAWAY + PHASE 2 RETENTION RULES:
-1. ZERO INTRO & IN MEDIAS RES: Start immediately at 00:01 with Entry #5 ("Number five..."). NO "Hey guys welcome back". Drop viewers straight into the action!
-2. COUNTDOWN + TEASE #1 EARLY: Exactly 5 entries counted DOWN from Number 5 to Number 1. In Entry #5, briefly tease that Number 1 is the most unbelievable one so viewers finish the count!
-3. EXACTLY 5 BEATS PER ENTRY (25 total beats = ~8.5 to 9.5 min, 45–60 words per beat):
-   - Beat 1 (Setup + Chekhov's Gun): Plant 1 specific small detail/object early that becomes crucial in Beat 5!
-   - Beat 2 (Escalation + Ticking Clock): Add explicit time pressure or urgency ("within 60 seconds", "only 3 hours left").
-   - Beat 3 (Kallaway Rehook + "But" Twist): Right when it feels resolved, hit a sharp "But..." twist ("But that wasn't even the worst part...")!
-   - Beat 4 (Climax + Deadpan Joke): Peak chaos + 1 crisp clean dark-humor punchline.
-   - Beat 5 (Payoff + Chekhov's Gun Reveal): Pay off the tiny detail from Beat 1 and transition cleanly into the next number.
-4. ECHO BEGINNING AT END: In Entry #1 Beat 5, call back to the opening theme for a satisfying finale + 1 short direct subscribe CTA.
-5. 100% GREEN-DOLLAR CLEAN DARK HUMOR: Strictly NO swearing/profanity, NO self-harm, NO sexual content, NO gore, NO domestic abuse.
-6. MS-PAINT VISUAL PROMPTS: Every beat has ONE hilarious, simple `paint_prompt` for a funny hand-drawn MS-Paint 2D stick-figure illustration on clean white background. Strictly NO text or speech bubbles inside the image!
-7. HIGH-CTR PACKAGING:
-   - `title`: Curiosity-gap everyday-thing -> extreme-consequence title with searchable keyword in first 40 chars (max 65 chars).
-   - `thumbnail_text`: 2 to 4 bold words (e.g. "ONE BAD CHOICE").
-   - `thumbnail_prompt`: Hilarious MS-Paint reaction drawing on white background, NO text.
-   - `pinned_comment`: 1 witty question asking which number shocked viewers most.
+STRICT ANTI-SLOP & VIRAL RETENTION RULES (ALL 9 SKILLS + KALLAWAY + PHASE 2):
+1. REAL FACTS ONLY — ZERO MADE-UP CARTOON NONSENSE:
+   - Every single entry MUST be a REAL historical event, real person/place/year, real creature, real food, or real scientific fact (e.g., Boomslang venom, Fugu pufferfish, Great Emu War, Titanic key mistake, Chernobyl, Franz Reichelt, etc.). NEVER invent fake stories like "an eagle caught a woman from a plane"!
+2. NATURAL HUMAN CONVERSATIONAL VOICE (NO CHOPPY ROBOTIC SENTENCES!):
+   - Write smooth, natural, flowing English sentences (12 to 22 words each) with contractions ("you'd", "doesn't", "here's"), rhetorical questions, and dry sarcastic humor!
+   - NEVER write robotic 3-to-5 word choppy sentences like "He walks. He stops. He panics."
+3. ZERO INTRO + COUNTDOWN 5 -> 1:
+   - Start immediately at 00:01 with Number 5 (NO "Hey guys welcome back!").
+   - In Entry #5, briefly tease that Number 1 is the most jaw-dropping one so viewers stay till the end!
+4. EXACTLY 5 ENTRIES × 5 BEATS = 25 VISUAL PANELS (~40–52 words per beat = ~15–18s per panel = ~7.5 min total):
+   - Beat 1 (Setup + Chekhov's Gun): Drop straight into the real situation and plant 1 small concrete detail that pays off in Beat 5.
+   - Beat 2 (Escalation + Ticking Clock): Add real time pressure or biological/historical stakes.
+   - Beat 3 (Kallaway Rehook + "But" Twist): Right when it seems fine, hit a sharp "But..." twist ("But that wasn't even the dumbest part...").
+   - Beat 4 (Climax + Clean Sarcastic Punchline): Vivid explanation + 1 genuinely funny dry joke.
+   - Beat 5 (Payoff + Smooth Transition): Pay off Beat 1's detail and hook cleanly into the next number.
+5. FINAL OUTRO (Entry #1 Beat 5):
+   - Echo the opening theme + natural, witty 1-sentence subscribe CTA ("If you enjoyed learning about history's worst decisions, hit subscribe — it's free and way safer than Number 1.").
+6. MASCOT-LOCKED MS-PAINT VISUAL PROMPTS (CRITICAL!):
+   - Our channel mascot is a quirky black-ink MS-Paint stick-figure character wearing slightly crooked thick black glasses (supplied as reference image 1).
+   - EVERY beat's `paint_prompt` MUST describe a **distinct, vivid, funny MS-Paint comic scene** featuring our glasses-wearing stick-figure mascot (interacting with the exact object/animal/place mentioned in THAT beat's narration!).
+   - Strictly NO text, NO speech bubbles, NO letters inside the image.
+7. 100% ADVERTISER-FRIENDLY: Zero profanity/swearing, zero self-harm, zero gore, zero sexual content.
 
 Return ONLY strictly valid JSON:
 {{
   "pillar": "{pillar}",
   "topic": "unique-topic-slug",
-  "title": "...",
-  "thumbnail_text": "...",
-  "thumbnail_prompt": "...",
-  "description": "1 bonus weird fact not in the video + 2-sentence curiosity summary + 5 hashtags",
-  "pinned_comment": "...",
+  "title": "Curiosity-gap title (max 65 chars, searchable keyword in first 40 chars)",
+  "thumbnail_text": "2-4 BOLD WORDS",
+  "thumbnail_prompt": "Hilarious dramatic 2D MS-Paint comic scene with our glasses stick-figure mascot reacting in pure shock to the #1 craziest subject, bright comic colors on off-white background, NO text",
+  "description": "1 bonus weird fact + 2-sentence summary + 5 hashtags",
+  "pinned_comment": "1 witty question asking viewers which number shocked them most",
   "tags": ["explained", "paint animation", "history", "..."],
   "entries": [
     {{
       "number": 5,
-      "heading": "Short punchy entry title (3-6 words)",
+      "heading": "Short punchy real entry title (3-6 words)",
       "beats": [
         {{
-          "narration": "45-60 words of punchy, witty spoken script...",
-          "paint_prompt": "Simple funny MS Paint 2D stick-figure drawing on white background showing..., NO text"
+          "narration": "40-52 words of smooth, natural, funny conversational narration...",
+          "paint_prompt": "Funny 2D MS-Paint comic illustration showing our glasses stick-figure mascot doing [exact action from narration], colorful simple props on clean off-white background, NO text"
         }}
       ]
     }}
@@ -104,10 +108,13 @@ Return ONLY strictly valid JSON:
 }}"""
 
     data = call_llm_json(
-        system_prompt="You are a viral long-form YouTube comedy-explainer scriptwriter mastering Kallaway Rehooks, Chekhov's Gun, and Ticking Clock retention. Return ONLY valid JSON.",
+        system_prompt=(
+            "You are an elite YouTube comedy-explainer writer (Sam O'Nella / Maybe Smart style). "
+            "Write ONLY real, verifiable bizarre history/science stories in smooth, natural conversational English. Return ONLY valid JSON."
+        ),
         user_prompt=prompt,
-        temperature=0.88,
-        max_tokens=6800,
+        temperature=0.82,
+        max_tokens=7000,
     )
 
     entries = data.get("entries") or []
