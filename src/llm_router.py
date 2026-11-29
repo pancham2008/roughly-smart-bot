@@ -1,3 +1,5 @@
+"""Hardened Gemini -> Groq LLM Router (Fixes Groq strict json_object 400 + smart 429 backoff)."""
+
 import json
 import os
 import re
@@ -9,11 +11,15 @@ from src.utils import get_logger
 logger = get_logger("llm_router")
 
 GEMINI_MODELS = ("gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-pro")
-GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile")
+GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
+
+_GEMINI_DISABLED_FOR_RUN = False
 
 
 def _extract_json(raw: str) -> dict[str, Any]:
     txt = (raw or "").strip()
+    # Strip <think>...</think> reasoning blocks if present
+    txt = re.sub(r"<think>.*?</think>", "", txt, flags=re.DOTALL).strip()
     if "```" in txt:
         for part in txt.split("```"):
             s = part.strip()
@@ -23,15 +29,21 @@ def _extract_json(raw: str) -> dict[str, Any]:
                 return json.loads(re.sub(r",\s*([}\]])", r"\1", s), strict=False)
     s, e = txt.find("{"), txt.rfind("}")
     if s == -1 or e <= s:
-        raise ValueError("No JSON object in LLM response")
+        raise ValueError("No JSON object found in LLM response")
     return json.loads(re.sub(r",\s*([}\]])", r"\1", txt[s : e + 1]), strict=False)
 
 
-def call_llm_json(system_prompt: str, user_prompt: str, temperature: float = 0.85, max_tokens: int = 6500) -> dict[str, Any]:
+def call_llm_json(
+    system_prompt: str,
+    user_prompt: str,
+    temperature: float = 0.80,
+    max_tokens: int = 2400,
+) -> dict[str, Any]:
+    global _GEMINI_DISABLED_FOR_RUN
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
 
-    if gemini_key:
+    if gemini_key and not _GEMINI_DISABLED_FOR_RUN:
         for model in GEMINI_MODELS:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
@@ -50,36 +62,48 @@ def call_llm_json(system_prompt: str, user_prompt: str, temperature: float = 0.8
                     parsed = _extract_json("".join(str(p.get("text", "")) for p in parts))
                     logger.info("Generated JSON via Gemini (%s)", model)
                     return parsed
+                if r.status_code == 403 and "free tier is not available" in r.text.lower():
+                    logger.warning("Gemini free tier unavailable on this key — switching straight to Groq for this run.")
+                    _GEMINI_DISABLED_FOR_RUN = True
+                    break
                 logger.warning("Gemini %s HTTP %s: %s", model, r.status_code, r.text[:140])
             except Exception as e:
                 logger.warning("Gemini %s error: %s", model, e)
                 time.sleep(1.5)
 
     if groq_key:
+        strict_sys = system_prompt + " Output ONLY a single valid JSON object starting with { and ending with }. No extra prose."
         for model in GROQ_MODELS:
-            try:
-                r = requests.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                    json={
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
-                        ],
-                        "temperature": temperature,
-                        "max_tokens": min(max_tokens, 6000),
-                        "response_format": {"type": "json_object"},
-                    },
-                    timeout=75,
-                )
-                if r.status_code == 200:
-                    parsed = _extract_json(r.json()["choices"][0]["message"]["content"])
-                    logger.info("Generated JSON via Groq (%s)", model)
-                    return parsed
-                logger.warning("Groq %s HTTP %s: %s", model, r.status_code, r.text[:140])
-            except Exception as e:
-                logger.warning("Groq %s error: %s", model, e)
-                time.sleep(2.0)
+            for attempt in range(2):
+                try:
+                    # Do NOT pass response_format=json_object — Groq's strict validator rejects valid reasoning outputs on gpt-oss models!
+                    r = requests.post(
+                        "https://api.groq.com/openai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                        json={
+                            "model": model,
+                            "messages": [
+                                {"role": "system", "content": strict_sys},
+                                {"role": "user", "content": user_prompt},
+                            ],
+                            "temperature": temperature,
+                            "max_tokens": min(max_tokens, 3200),
+                        },
+                        timeout=75,
+                    )
+                    if r.status_code == 200:
+                        raw_txt = r.json()["choices"][0]["message"]["content"]
+                        parsed = _extract_json(raw_txt)
+                        logger.info("Generated JSON via Groq (%s)", model)
+                        return parsed
+                    if r.status_code == 429:
+                        logger.warning("Groq %s HTTP 429 rate-limit — waiting 12s before retry...", model)
+                        time.sleep(12.0)
+                        continue
+                    logger.warning("Groq %s HTTP %s: %s", model, r.status_code, r.text[:160])
+                    break
+                except Exception as e:
+                    logger.warning("Groq %s parse/net error (attempt %d): %s", model, attempt + 1, e)
+                    time.sleep(3.0)
 
     raise RuntimeError("Both Gemini and Groq failed to generate script JSON.")
