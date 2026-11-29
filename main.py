@@ -1,14 +1,15 @@
-"""Roughly Smart v2 — Full 9-Skill + Kallaway + Phase 2 Autonomous 16:9 Long-Form MS-Paint Explainer Factory."""
+"""Roughly Smart v3 — Mascot-Locked MS-Paint Long-Form Factory (Real Stories + Natural Voice + Captions + SFX + BGM)."""
 
 from __future__ import annotations
 
 import argparse
+import random
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.generate_art import create_thumbnail, create_title_card, generate_paint_image
+from src.generate_art import create_thumbnail, create_title_card, generate_mascot_reference, generate_paint_panel
 from src.generate_script import generate_longform_script, load_used_topics, save_used_topic
 from src.generate_voice import synthesize_clip
 from src.notify_telegram import send_telegram
@@ -36,7 +37,7 @@ def _refresh_history_views(history: list[dict]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Roughly Smart v2 Long-Form Factory")
+    parser = argparse.ArgumentParser(description="Roughly Smart v3 Long-Form Factory")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -61,9 +62,13 @@ def main() -> int:
         stage = "viral_growth_audit"
         script = audit_and_polish_longform(script)
 
+        stage = "mascot_lock"
+        mascot_bytes = generate_mascot_reference(work_dir / "mascot_ref.jpg")
+        base_seed = random.randint(1000, 90000)
+
         stage = "voice_and_paint_art"
-        voice = str(cfg.get("voice", "en-US-BrianMultilingualNeural"))
-        segments: list[tuple[Path, Path, float]] = []
+        voice = str(cfg.get("voice", "en-US-AndrewMultilingualNeural"))
+        segments: list[tuple[Path, Path, Path | None, float]] = []
         panel_idx = 0
 
         for entry in script["entries"]:
@@ -72,8 +77,8 @@ def main() -> int:
 
             tc_img = create_title_card(num, heading, work_dir / f"card_{num}.jpg")
             tc_aud = work_dir / f"card_{num}.mp3"
-            tc_dur = synthesize_clip(f"Number {num}. {heading}.", tc_aud, primary_voice=voice)
-            segments.append((tc_img, tc_aud, tc_dur))
+            tc_dur = synthesize_clip(f"Number {num}. {heading}.", tc_aud, ass_path=None, primary_voice=voice)
+            segments.append((tc_img, tc_aud, None, tc_dur))
 
             for beat in entry.get("beats") or []:
                 panel_idx += 1
@@ -82,16 +87,19 @@ def main() -> int:
                 if not narration:
                     continue
                 aud_p = work_dir / f"beat_{panel_idx:03d}.mp3"
+                ass_p = work_dir / f"beat_{panel_idx:03d}.ass"
                 img_p = work_dir / f"beat_{panel_idx:03d}.jpg"
-                dur = synthesize_clip(narration, aud_p, primary_voice=voice)
-                generate_paint_image(paint_p, img_p, label=f"panel_{panel_idx}")
-                segments.append((img_p, aud_p, dur))
+                dur = synthesize_clip(narration, aud_p, ass_path=ass_p, primary_voice=voice)
+                generate_paint_panel(paint_p, img_p, mascot_bytes=mascot_bytes, seed=base_seed + panel_idx, label=f"panel_{panel_idx}")
+                segments.append((img_p, aud_p, ass_p, dur))
                 time.sleep(0.8)
 
         stage = "thumbnail"
-        raw_thumb = generate_paint_image(
+        raw_thumb = generate_paint_panel(
             script.get("thumbnail_prompt", script["title"]),
             work_dir / "thumb_raw.jpg",
+            mascot_bytes=mascot_bytes,
+            seed=base_seed + 999,
             label="thumbnail",
         )
         thumb_path = out_dir / "thumbnail.jpg"
@@ -103,17 +111,17 @@ def main() -> int:
         total_sec = render_longform_video(
             segments=segments,
             bgm_dir=root / "bgm",
-            bgm_volume=float(cfg.get("bgm_volume", 0.10)),
+            bgm_volume=float(cfg.get("bgm_volume", 0.11)),
             output_mp4=mp4_path,
             work_dir=work_dir / "ffmpeg",
         )
 
         if args.dry_run:
             send_telegram(
-                f"🧪 Roughly Smart v2 DRY-RUN Ready!\n"
+                f"🧪 Roughly Smart v3 DRY-RUN Ready!\n"
                 f"Title: {script['title']}\n"
-                f"Viral Score: {script.get('viral_score', 85)}/100 | Pillar: {script.get('pillar')}\n"
-                f"Length: {total_sec/60:.1f} min ({panel_idx} MS-Paint panels + SFX)\n"
+                f"Viral Score: {script.get('viral_score', 88)}/100 | Pillar: {script.get('pillar')}\n"
+                f"Length: {total_sec/60:.1f} min ({panel_idx} Mascot-Locked MS-Paint panels + Captions + SFX)\n"
                 f"Check GitHub Artifacts -> roughly-smart-preview"
             )
             logger.info("Dry-run complete -> %s (%.1f min)", mp4_path.name, total_sec / 60.0)
@@ -146,15 +154,15 @@ def main() -> int:
         )
         atomic_write_json(hist_path, history)
         send_telegram(
-            f"🎬 Roughly Smart v2 LIVE!\n"
+            f"🎬 Roughly Smart v3 LIVE!\n"
             f"Title: {script['title']}\n"
-            f"Viral Score: {script.get('viral_score', 85)}/100 | Length: {total_sec/60:.1f} min\n"
+            f"Viral Score: {script.get('viral_score', 88)}/100 | Length: {total_sec/60:.1f} min\n"
             f"Link: {res['url']}"
         )
         return 0
     except Exception as exc:
         logger.error("Failed at '%s': %s", stage, exc)
-        send_telegram(f"⚠️ Roughly Smart v2 fail zala!\n📍 Stage: {stage}\n❌ Error: {exc}")
+        send_telegram(f"⚠️ Roughly Smart v3 fail zala!\n📍 Stage: {stage}\n❌ Error: {exc}")
         return 1
 
 

@@ -5,8 +5,8 @@
   "unlisted_wait_minutes": 10,
   "category_id": "27",
   "made_for_kids": false,
-  "voice": "en-US-BrianMultilingualNeural",
-  "bgm_volume": 0.10,
+  "voice": "en-US-AndrewMultilingualNeural",
+  "bgm_volume": 0.11,
   "default_tags": [
     "roughly smart",
     "paint animation",
