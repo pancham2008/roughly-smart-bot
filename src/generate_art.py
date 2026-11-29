@@ -9,6 +9,7 @@ import random
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -256,3 +257,80 @@ def create_thumbnail(bg_image_path: Path, text: str, dest: Path) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest, "JPEG", quality=95)
     return dest
+
+
+def _style_stock_photo_for_explainer(raw_bytes: bytes, dest: Path) -> Path:
+    """Resize 16:9 stock photo cleanly to 1280x720 with a crisp minimalist sketchbook frame border."""
+    import io
+    img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+    # Center-crop to 16:9
+    w, h = img.size
+    target_ratio = 16 / 9
+    if w / h > target_ratio:
+        new_w = int(h * target_ratio)
+        left = (w - new_w) // 2
+        img = img.crop((left, 0, left + new_w, h))
+    else:
+        new_h = int(w / target_ratio)
+        top = (h - new_h) // 2
+        img = img.crop((0, top, w, top + new_h))
+    img = img.resize((1240, 680), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGB", (1280, 720), "#FAF9F6")
+    canvas.paste(img, (20, 20))
+    draw = ImageDraw.Draw(canvas)
+    draw.rectangle((18, 18, 1262, 702), outline="#181818", width=6)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(dest, "JPEG", quality=92)
+    return dest
+
+
+def fetch_stock_photo(query: str, dest: Path, used_urls: set[str], label: str = "stock") -> Path | None:
+    """Fetch a 100% copyright-free landscape photo from Pexels or Pixabay (0 Cloudflare Neurons!)."""
+    q = re.sub(r"[^a-zA-Z0-9\s]+", " ", str(query or "")).strip()[:60]
+    if not q:
+        return None
+
+    pexels_key = os.getenv("PEXELS_API_KEY", "").strip()
+    if pexels_key:
+        try:
+            url = f"https://api.pexels.com/v1/search?query={urllib.parse.quote(q)}&orientation=landscape&per_page=8"
+            req = urllib.request.Request(url, headers={"Authorization": pexels_key, "User-Agent": "roughly-smart/3.4"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                photos = json.loads(resp.read().decode("utf-8")).get("photos") or []
+            for p in photos:
+                src_url = (p.get("src") or {}).get("large2x") or (p.get("src") or {}).get("large")
+                if src_url and src_url not in used_urls:
+                    used_urls.add(src_url)
+                    img_req = urllib.request.Request(src_url, headers={"User-Agent": "roughly-smart/3.4"})
+                    with urllib.request.urlopen(img_req, timeout=25) as ir:
+                        raw = ir.read()
+                    _style_stock_photo_for_explainer(raw, dest)
+                    logger.info("[%s] Free Pexels photo ready for '%s' (0 CF Neurons!)", label, q)
+                    return dest
+        except Exception as e:
+            logger.warning("[%s] Pexels search failed for '%s': %s", label, q, e)
+
+    pixabay_key = os.getenv("PIXABAY_API_KEY", "").strip()
+    if pixabay_key:
+        try:
+            url = (
+                f"https://pixabay.com/api/?key={urllib.parse.quote(pixabay_key)}"
+                f"&q={urllib.parse.quote(q)}&image_type=photo&orientation=horizontal&safesearch=true&per_page=8"
+            )
+            req = urllib.request.Request(url, headers={"User-Agent": "roughly-smart/3.4"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                hits = json.loads(resp.read().decode("utf-8")).get("hits") or []
+            for h in hits:
+                src_url = h.get("largeImageURL") or h.get("webformatURL")
+                if src_url and src_url not in used_urls:
+                    used_urls.add(src_url)
+                    img_req = urllib.request.Request(src_url, headers={"User-Agent": "roughly-smart/3.4"})
+                    with urllib.request.urlopen(img_req, timeout=25) as ir:
+                        raw = ir.read()
+                    _style_stock_photo_for_explainer(raw, dest)
+                    logger.info("[%s] Free Pixabay photo ready for '%s' (0 CF Neurons!)", label, q)
+                    return dest
+        except Exception as e:
+            logger.warning("[%s] Pixabay search failed for '%s': %s", label, q, e)
+
+    return None

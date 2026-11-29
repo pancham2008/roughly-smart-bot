@@ -137,14 +137,18 @@ VOICEOVER STORYTELLING PSYCHOLOGY RULES (CRITICAL!):
   * Strictly NO text or speech bubbles in the image!
 - 100% Advertiser-Friendly: Zero profanity, zero gore, zero self-harm.
 
+HYBRID VISUAL MIX (SAVES 45% AI QUOTA & LOOKS MORE REAL!):
+- Beat 1 & Beat 2 -> "visual_type": "stock_photo" with a clean 2-4 word `stock_query` for a real-world landscape photo (e.g. "empty highway road", "green tree snake", "stormy ocean waves", "ancient stone ruins") PLUS a backup `paint_prompt`.
+- Beat 3, Beat 4 & Beat 5 -> "visual_type": "paint_mascot" for funny Mascot-Locked MS-Paint reactions, twists, and comedy punchlines!
+
 Return ONLY valid JSON with ALL 5 beats (42-55 spoken words each):
 {{
   "beats": [
-    {{"delivery": "setup", "framing": "left_third", "narration": "...", "paint_prompt": "..."}},
-    {{"delivery": "tension", "framing": "wide_chaos", "narration": "...", "paint_prompt": "..."}},
-    {{"delivery": "twist", "framing": "closeup_reaction", "narration": "...", "paint_prompt": "..."}},
-    {{"delivery": "punchline", "framing": "right_third", "narration": "...", "paint_prompt": "..."}},
-    {{"delivery": "setup", "framing": "over_shoulder", "narration": "...", "paint_prompt": "..."}}
+    {{"delivery": "setup", "visual_type": "stock_photo", "stock_query": "2-4 word real photo search", "framing": "left_third", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "tension", "visual_type": "stock_photo", "stock_query": "2-4 word real photo search", "framing": "wide_chaos", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "twist", "visual_type": "paint_mascot", "stock_query": "", "framing": "closeup_reaction", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "punchline", "visual_type": "paint_mascot", "stock_query": "", "framing": "right_third", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "setup", "visual_type": "paint_mascot", "stock_query": "", "framing": "over_shoulder", "narration": "...", "paint_prompt": "..."}}
   ]
 }}"""
 
@@ -159,9 +163,12 @@ Return ONLY valid JSON with ALL 5 beats (42-55 spoken words each):
         if len(beats) >= 3:
             cleaned = []
             for i, b in enumerate(beats[:5]):
+                default_vt = "stock_photo" if i in (0, 1) else "paint_mascot"
                 cleaned.append(
                     {
                         "delivery": str(b.get("delivery") or DELIVERY_CYCLE[i % 5]).strip().lower(),
+                        "visual_type": str(b.get("visual_type") or default_vt).strip().lower(),
+                        "stock_query": str(b.get("stock_query") or "").strip(),
                         "framing": str(b.get("framing") or FRAMING_CYCLE[i % 5]).strip().lower(),
                         "narration": str(b.get("narration") or "").strip(),
                         "paint_prompt": str(b.get("paint_prompt") or "").strip(),
