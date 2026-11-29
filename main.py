@@ -77,7 +77,7 @@ def main() -> int:
 
             tc_img = create_title_card(num, heading, work_dir / f"card_{num}.jpg")
             tc_aud = work_dir / f"card_{num}.mp3"
-            tc_dur = synthesize_clip(f"Number {num}. {heading}.", tc_aud, ass_path=None, primary_voice=voice)
+            tc_dur = synthesize_clip(f"Number {num}. {heading}.", tc_aud, ass_path=None, primary_voice=voice, delivery="card")
             segments.append((tc_img, tc_aud, None, tc_dur))
 
             for beat in entry.get("beats") or []:
@@ -89,8 +89,10 @@ def main() -> int:
                 aud_p = work_dir / f"beat_{panel_idx:03d}.mp3"
                 ass_p = work_dir / f"beat_{panel_idx:03d}.ass"
                 img_p = work_dir / f"beat_{panel_idx:03d}.jpg"
-                dur = synthesize_clip(narration, aud_p, ass_path=ass_p, primary_voice=voice)
-                generate_paint_panel(paint_p, img_p, mascot_bytes=mascot_bytes, seed=base_seed + panel_idx, label=f"panel_{panel_idx}")
+                delivery = str(beat.get("delivery", "setup"))
+                framing = str(beat.get("framing", "left_third"))
+                dur = synthesize_clip(narration, aud_p, ass_path=ass_p, primary_voice=voice, delivery=delivery)
+                generate_paint_panel(paint_p, img_p, mascot_bytes=mascot_bytes, seed=base_seed + panel_idx, label=f"panel_{panel_idx}", framing=framing)
                 segments.append((img_p, aud_p, ass_p, dur))
                 time.sleep(0.8)
 
