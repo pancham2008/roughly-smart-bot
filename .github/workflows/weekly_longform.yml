@@ -1,0 +1,69 @@
+name: Roughly Smart Long-Form Video (2x/Week)
+
+on:
+  schedule:
+    # Wednesday & Sunday at 11:00 AM IST (05:30 UTC) — safely staggered from evening Shorts
+    - cron: '30 5 * * 0,3'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (true = preview MP4 & thumbnail in Artifacts only)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-longform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg & Fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Install Python Dependencies
+        run: pip install -r requirements.txt -q
+
+      - name: Run Roughly Smart Factory
+        env:
+          GEMINI_API_KEY: ${{ secrets.MINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLARE_API_TOKEN }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            python main.py --dry-run
+          else
+            python main.py
+          fi
+
+      - name: Upload preview artifact (dry-run or failure)
+        if: always() && (github.event.inputs.dry_run == 'true' || failure())
+        uses: actions/upload-artifact@v4
+        with:
+          name: roughly-smart-preview
+          path: |
+            output/*.mp4
+            output/thumbnail.jpg
+
+      - name: Commit history
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "roughly-smart-bot"
+          git config user.email "roughly-smart-bot@users.noreply.github.com"
+          git add used_topics.json video_history.json
+          git diff --staged --quiet || git commit -m "chore: update Roughly Smart history"
+          git push
