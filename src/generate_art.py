@@ -24,6 +24,15 @@ PAINT_STYLE = (
     "widescreen 16:9 framing, strictly no text, no speech bubbles, no letters, no watermark"
 )
 
+
+FRAMING_DIRECTIVES = {
+    "left_third": "Place the glasses stick-figure mascot on the LEFT third of the 16:9 frame leaning in or pointing toward the action/props on the right side.",
+    "right_third": "Place the glasses stick-figure mascot on the RIGHT third of the 16:9 frame reacting dynamically to the scene/object on the left side.",
+    "wide_chaos": "Wide dynamic action shot showing the glasses stick-figure mascot actively moving, running, or dodging across a detailed comedic environment.",
+    "closeup_reaction": "Dramatic off-center close-up reaction shot of the glasses stick-figure mascot's hilarious shocked or skeptical face with exaggerated eyebrows.",
+    "over_shoulder": "Dynamic over-the-shoulder perspective from behind the glasses stick-figure mascot looking out at the massive dramatic event unfolding ahead.",
+}
+
 MASCOT_DESC = (
     "a quirky minimalist black-ink MS Paint stick-figure character with a round white head, "
     "slightly crooked thick black rectangular glasses, expressive eyebrows, and a witty deadpan smirk"
@@ -132,6 +141,7 @@ def generate_paint_panel(
     mascot_bytes: bytes,
     seed: int,
     label: str = "panel",
+    framing: str = "left_third",
 ) -> Path:
     """Generate a unique, mascot-locked 16:9 MS-Paint comic panel (NEVER falls back to a blank sad face!)."""
     acc_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
@@ -141,8 +151,9 @@ def generate_paint_panel(
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     cleaned = _clean_prompt(prompt)
+    frame_rule = FRAMING_DIRECTIVES.get(framing, FRAMING_DIRECTIVES["left_third"])
     primary = (
-        f"{cleaned}. Keep the EXACT same glasses-wearing stick-figure mascot character from reference image 1. "
+        f"{cleaned}. {frame_rule} Keep the EXACT same glasses-wearing stick-figure mascot character from reference image 1. "
         f"{PAINT_STYLE}"
     )
     safe_p = (

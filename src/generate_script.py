@@ -1,4 +1,4 @@
-"""2-Stage Real-World 7-9 Min MS-Paint Countdown Script Generator (Outline -> Per-Entry Deep Beats = Zero Truncation, Zero Slop)."""
+"""2-Stage Storytelling-Psychology Script Generator (Dynamic Delivery Emotions + Dynamic Character Framing, Zero Choppy Slop)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,9 @@ PILLARS = {
     "real_weird_history_karma": "TRUE historical scams, arrogant rulers, or wild engineering failures that backfired in the funniest, most ironic ways.",
     "real_weird_science_experiments": "TRUE bizarre scientific experiments and extreme environments (deep sea, space, volcanoes) explained with witty everyday comparisons.",
 }
+
+FRAMING_CYCLE = ["left_third", "wide_chaos", "right_third", "closeup_reaction", "over_shoulder"]
+DELIVERY_CYCLE = ["setup", "tension", "twist", "punchline", "setup"]
 
 
 def load_used_topics(path: Path) -> list[str]:
@@ -65,7 +68,7 @@ Return ONLY strictly valid JSON with ALL 5 items in "outline":
   "topic": "short-unique-slug",
   "title": "Curiosity-gap title with searchable keyword in first 40 chars (max 65 chars)",
   "thumbnail_text": "2-4 BOLD WORDS",
-  "thumbnail_prompt": "Hilarious 2D MS-Paint comic scene with our glasses stick-figure mascot reacting in pure shock to the #1 subject, clean off-white background, NO text",
+  "thumbnail_prompt": "Hilarious 2D MS-Paint comic scene with our glasses stick-figure mascot on the left third reacting in pure shock while the #1 subject fills the right side, clean off-white background, NO text",
   "description": "1 bonus weird fact + 2-sentence summary + 5 hashtags",
   "pinned_comment": "1 witty question asking viewers which number shocked them most",
   "tags": ["explained", "paint animation", "history", "facts", "storytime"],
@@ -90,7 +93,7 @@ Return ONLY strictly valid JSON with ALL 5 items in "outline":
             data["outline"] = outline[:5]
             return data
         logger.warning("Outline attempt %d returned %d items — retrying...", attempt + 1, len(outline))
-        time.sleep(2.5)
+        time.sleep(3.0)
     raise ValueError("LLM failed to return 5 outline items.")
 
 
@@ -114,46 +117,59 @@ def _generate_entry_beats(
     else:
         extra_rule = f"At the end of Beat 5, add a punchy 1-line transition teasing the next number ({next_tease})."
 
-    prompt = f"""Write the 5 spoken narration beats + 5 funny MS-Paint visual prompts for **Number {entry_num}: {heading}** in the YouTube video "{video_title}".
+    prompt = f"""Write the 5 spoken narration beats + 5 dynamic MS-Paint visual prompts for **Number {entry_num}: {heading}** in the YouTube video "{video_title}".
 
 REAL FACT TO EXPLAIN: {fact_summary}
 {extra_rule}
 
-MANDATORY WRITING STYLE (NO CHOPPY AI SLOP!):
-- Write smooth, natural, flowing conversational English sentences (12 to 22 words each) with contractions ("you'd", "doesn't", "here's") and witty dry sarcastic humor (Sam O'Nella / Maybe Smart style).
-- NEVER write choppy 3-5 word robotic sentences!
-- Each of the 5 beats MUST be 42 to 55 spoken words:
-  * Beat 1 (Setup + Chekhov's Gun): Vivid setup planting 1 small real detail that pays off in Beat 5.
-  * Beat 2 (Escalation + Ticking Clock): Add time pressure, biological/historical stakes, or rising chaos.
-  * Beat 3 (Kallaway Rehook + "But" Twist): Hit a sharp "But..." twist ("But that wasn't even the wildest part...").
-  * Beat 4 (Climax + Deadpan Joke): Peak moment + 1 genuinely funny, clean dark-humor joke.
-  * Beat 5 (Payoff + Transition): Pay off Beat 1's detail cleanly.
-- VISUAL PROMPTS: Every beat has ONE hilarious, unique `paint_prompt` featuring our quirky black-ink MS-Paint stick-figure mascot wearing thick black glasses interacting with the EXACT object/animal/scene in that beat. Strictly NO text or speech bubbles in the image!
+VOICEOVER STORYTELLING PSYCHOLOGY RULES (CRITICAL!):
+- Speak in COMPLETE, NATURAL, FLOWING sentences (14 to 24 words each) as if telling ONE friend a crazy story — NEVER choppy 3-5 word fragments, NEVER ellipses "..." between every word!
+- Use natural contractions ("you'd", "doesn't", "here's", "wasn't") and smooth punctuation (commas and periods ONLY at natural sentence boundaries).
+- Assign each beat its exact emotional `delivery`:
+  * Beat 1 -> "setup" (direct, warm conversational setup + plant 1 tiny Chekhov's Gun detail)
+  * Beat 2 -> "tension" (faster ticking-clock urgency and rising stakes)
+  * Beat 3 -> "twist" (deep, slower dramatic "But..." Kallaway rehook reveal)
+  * Beat 4 -> "punchline" (crisp, dry sarcastic comedy punchline)
+  * Beat 5 -> "setup" (satisfying payoff of Beat 1's detail + smooth transition)
+- DYNAMIC CHARACTER FRAMING (NEVER stuck in the center!):
+  * Vary `framing` across the 5 beats: "left_third", "wide_chaos", "right_third", "closeup_reaction", "over_shoulder".
+  * Describe our glasses stick-figure mascot moving, leaning, running, pointing, or reacting from that exact side of the frame — NEVER standing stiffly in the middle!
+  * Strictly NO text or speech bubbles in the image!
 - 100% Advertiser-Friendly: Zero profanity, zero gore, zero self-harm.
 
-Return ONLY valid JSON with ALL 5 beats:
+Return ONLY valid JSON with ALL 5 beats (42-55 spoken words each):
 {{
   "beats": [
-    {{"narration": "...", "paint_prompt": "..."}},
-    {{"narration": "...", "paint_prompt": "..."}},
-    {{"narration": "...", "paint_prompt": "..."}},
-    {{"narration": "...", "paint_prompt": "..."}},
-    {{"narration": "...", "paint_prompt": "..."}}
+    {{"delivery": "setup", "framing": "left_third", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "tension", "framing": "wide_chaos", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "twist", "framing": "closeup_reaction", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "punchline", "framing": "right_third", "narration": "...", "paint_prompt": "..."}},
+    {{"delivery": "setup", "framing": "over_shoulder", "narration": "...", "paint_prompt": "..."}}
   ]
 }}"""
 
     for attempt in range(2):
         res = call_llm_json(
-            system_prompt="You are a witty YouTube comedy-explainer scriptwriter. Return ONLY valid JSON with exactly 5 flowing beats.",
+            system_prompt="You are a master YouTube storytelling narrator and MS-Paint storyboarder. Return ONLY valid JSON with 5 flowing beats.",
             user_prompt=prompt,
-            temperature=0.82,
-            max_tokens=1800,
+            temperature=0.80,
+            max_tokens=1900,
         )
         beats = res.get("beats") or []
         if len(beats) >= 3:
-            return beats[:5]
+            cleaned = []
+            for i, b in enumerate(beats[:5]):
+                cleaned.append(
+                    {
+                        "delivery": str(b.get("delivery") or DELIVERY_CYCLE[i % 5]).strip().lower(),
+                        "framing": str(b.get("framing") or FRAMING_CYCLE[i % 5]).strip().lower(),
+                        "narration": str(b.get("narration") or "").strip(),
+                        "paint_prompt": str(b.get("paint_prompt") or "").strip(),
+                    }
+                )
+            return cleaned
         logger.warning("Entry #%d attempt %d returned %d beats — retrying...", entry_num, attempt + 1, len(beats))
-        time.sleep(2.5)
+        time.sleep(3.0)
     raise ValueError(f"Failed to generate beats for Entry #{entry_num}")
 
 
@@ -175,7 +191,7 @@ def generate_longform_script(
             if idx == 0
             else (str(outline[idx + 1].get("heading", "")) if idx + 1 < len(outline) else "")
         )
-        time.sleep(2.5)  # Respect Groq free TPM smoothly
+        time.sleep(4.0)
         beats = _generate_entry_beats(
             video_title=str(plan.get("title", "")),
             entry_num=num,
@@ -191,5 +207,5 @@ def generate_longform_script(
     plan["pillar"] = pillar
     plan["entries"] = entries
     total_beats = sum(len(e["beats"]) for e in entries)
-    logger.info("Full 2-Stage Script ready: '%s' [%s] (%d entries, %d beats)", plan.get("title"), pillar, len(entries), total_beats)
+    logger.info("Full Storytelling-Psychology Script ready: '%s' [%s] (%d entries, %d beats)", plan.get("title"), pillar, len(entries), total_beats)
     return plan

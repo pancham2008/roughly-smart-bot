@@ -1,8 +1,9 @@
-"""Synthesize Natural Human-Sounding Narration via Edge-TTS (AndrewMultilingual) + Word-Synced ASS Captions + Studio EQ."""
+"""Storytelling-Psychology Voiceover Engine — Emotional Pitch/Rate Modulation + Natural Sentence-End Breath Pauses (No Mid-Word Gaps)."""
 
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 from pathlib import Path
 import edge_tts
@@ -17,6 +18,28 @@ FALLBACK_VOICES = [
     "en-US-BrianMultilingualNeural",
 ]
 
+# Storytelling Psychology Prosody Map:
+# - setup: warm, direct, natural conversational flow (~145 WPM)
+# - tension: brisker ticking-clock urgency
+# - twist: deeper, slightly slower dramatic weight + 0.45s absorption pause at end
+# - punchline: crisp comedic timing + 0.35s laugh beat at end
+DELIVERY_PROSODY = {
+    "setup":     {"rate": "+2%", "pitch": "+0Hz", "tail_pause": 0.20},
+    "tension":   {"rate": "+8%", "pitch": "+1Hz", "tail_pause": 0.15},
+    "twist":     {"rate": "-5%", "pitch": "-3Hz", "tail_pause": 0.45},
+    "punchline": {"rate": "+3%", "pitch": "+2Hz", "tail_pause": 0.35},
+    "card":      {"rate": "+0%", "pitch": "-2Hz", "tail_pause": 0.30},
+}
+
+
+def _clean_for_fluid_speech(text: str) -> str:
+    """Remove choppy mid-sentence ellipses/dashes so Edge-TTS speaks complete, natural sentences without robotic word gaps."""
+    t = str(text or "").strip()
+    t = re.sub(r"\.{2,}", ",", t)
+    t = re.sub(r"\s*[—–]+\s*", ", ", t)
+    t = re.sub(r"\s{2,}", " ", t)
+    return t
+
 
 def _fmt_ass_time(sec: float) -> str:
     sec = max(0.0, sec)
@@ -30,7 +53,6 @@ def _fmt_ass_time(sec: float) -> str:
 
 
 def _write_ass_captions(word_timings: list[tuple[str, float, float]], ass_path: Path) -> None:
-    """Group words into crisp 5-6 word bottom captions with bold dark outline for effortless reading."""
     header = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
@@ -59,8 +81,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ass_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-async def _synth_with_timings(text: str, voice: str, raw_mp3: Path) -> list[tuple[str, float, float]]:
-    comm = edge_tts.Communicate(text=text, voice=voice, rate="+0%", pitch="+0Hz", boundary="WordBoundary")
+async def _synth_with_timings(text: str, voice: str, rate: str, pitch: str, raw_mp3: Path) -> list[tuple[str, float, float]]:
+    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, boundary="WordBoundary")
     timings: list[tuple[str, float, float]] = []
     with open(raw_mp3, "wb") as f:
         async for chunk in comm.stream():
@@ -88,15 +110,17 @@ def get_audio_duration(path: Path) -> float:
     return max(1.0, float(out))
 
 
-def _polish_voice_eq(raw_mp3: Path, out_mp3: Path) -> None:
-    """Apply subtle warm broadcast EQ + loudness normalization so narration sounds natural & rich."""
+def _polish_voice_eq_and_pause(raw_mp3: Path, out_mp3: Path, tail_pause: float) -> None:
+    """Apply warm studio broadcast EQ + natural sentence-end breath pause."""
+    af = (
+        "highpass=f=75,"
+        "equalizer=f=210:t=q:w=1.2:g=2.2,"
+        "equalizer=f=3100:t=q:w=1.5:g=1.4,"
+        "dynaudnorm=f=150:g=11,"
+        f"apad=pad_dur={tail_pause:.2f}"
+    )
     res = subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", str(raw_mp3),
-            "-af", "highpass=f=75,equalizer=f=220:t=q:w=1.2:g=2,equalizer=f=3200:t=q:w=1.5:g=1.5,dynaudnorm=f=150:g=11",
-            "-c:a", "libmp3lame", "-b:a", "160k",
-            str(out_mp3),
-        ],
+        ["ffmpeg", "-y", "-i", str(raw_mp3), "-af", af, "-c:a", "libmp3lame", "-b:a", "160k", str(out_mp3)],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -110,25 +134,27 @@ def synthesize_clip(
     out_mp3: Path,
     ass_path: Path | None = None,
     primary_voice: str = "en-US-AndrewMultilingualNeural",
+    delivery: str = "setup",
 ) -> float:
     out_mp3.parent.mkdir(parents=True, exist_ok=True)
     raw_mp3 = out_mp3.with_suffix(".raw.mp3")
+    prosody = DELIVERY_PROSODY.get(delivery, DELIVERY_PROSODY["setup"])
+    fluid_text = _clean_for_fluid_speech(text)
     voices = [primary_voice] + [v for v in FALLBACK_VOICES if v != primary_voice]
     last_err = None
 
     for v in voices:
         try:
-            timings = asyncio.run(_synth_with_timings(text, v, raw_mp3))
+            timings = asyncio.run(_synth_with_timings(fluid_text, v, prosody["rate"], prosody["pitch"], raw_mp3))
             if raw_mp3.exists() and raw_mp3.stat().st_size > 1000:
-                _polish_voice_eq(raw_mp3, out_mp3)
+                _polish_voice_eq_and_pause(raw_mp3, out_mp3, prosody["tail_pause"])
                 if raw_mp3.exists():
                     raw_mp3.unlink()
                 dur = get_audio_duration(out_mp3)
                 if ass_path is not None:
                     if not timings:
-                        # Fallback even spacing if WordBoundary wasn't emitted
-                        words = text.split()
-                        step = dur / max(1, len(words))
+                        words = fluid_text.split()
+                        step = max(0.15, (dur - prosody["tail_pause"]) / max(1, len(words)))
                         timings = [(w, i * step, (i + 1) * step) for i, w in enumerate(words)]
                     _write_ass_captions(timings, ass_path)
                 return dur
