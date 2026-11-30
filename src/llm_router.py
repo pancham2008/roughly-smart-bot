@@ -11,7 +11,7 @@ from src.utils import get_logger
 logger = get_logger("llm_router")
 
 GEMINI_MODELS = ("gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-pro")
-GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
+GROQ_MODELS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b")
 
 _GEMINI_DISABLED_FOR_RUN = False
 

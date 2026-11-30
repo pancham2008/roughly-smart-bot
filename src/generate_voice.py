@@ -13,10 +13,11 @@ from src.utils import get_logger
 logger = get_logger("paint_voice")
 
 FALLBACK_VOICES = [
-    "en-US-AndrewMultilingualNeural",
     "en-US-GuyNeural",
     "en-US-BrianMultilingualNeural",
+    "en-US-AndrewMultilingualNeural",
 ]
+_SKIP_VOICES: set[str] = set()
 
 # Storytelling Psychology Prosody Map:
 # - setup: warm, direct, natural conversational flow (~145 WPM)
@@ -140,7 +141,7 @@ def synthesize_clip(
     raw_mp3 = out_mp3.with_suffix(".raw.mp3")
     prosody = DELIVERY_PROSODY.get(delivery, DELIVERY_PROSODY["setup"])
     fluid_text = _clean_for_fluid_speech(text)
-    voices = [primary_voice] + [v for v in FALLBACK_VOICES if v != primary_voice]
+    voices = [v for v in ([primary_voice] + [x for x in FALLBACK_VOICES if x != primary_voice]) if v not in _SKIP_VOICES] or list(FALLBACK_VOICES)
     last_err = None
 
     for v in voices:
@@ -161,5 +162,7 @@ def synthesize_clip(
         except Exception as e:
             last_err = e
             logger.warning("Edge-TTS failed on %s: %s", v, e)
+            if "1006" in str(e) or "NoAudioReceived" in str(e):
+                _SKIP_VOICES.add(v)
 
     raise RuntimeError(f"Edge-TTS failed for clip: {last_err}")

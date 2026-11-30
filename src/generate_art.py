@@ -98,7 +98,7 @@ def _call_flux2_klein(
         headers={"Authorization": f"Bearer {tok}", "Content-Type": ctype, "User-Agent": "roughly-smart/3.0"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=75) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:
         return _decode_cf_bytes(resp.read(), resp.headers.get("Content-Type", ""))
 
 
@@ -111,7 +111,7 @@ def _call_flux1_schnell(acc_id: str, tok: str, prompt: str) -> bytes:
         headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "User-Agent": "roughly-smart/3.0"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=65) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:
         return _decode_cf_bytes(resp.read(), resp.headers.get("Content-Type", ""))
 
 
@@ -177,7 +177,14 @@ def generate_paint_panel(
         logger.warning("[%s] Tier-1 FLUX.2 error (%s) — retrying Tier-2...", label, exc)
         time.sleep(1.0)
 
-    # Tier 2: FLUX.2-klein safe prompt (still mascot-locked!)
+    # Tier 2: Only retry FLUX.2 on HTTP 400 (safety filter); on timeout, skip straight to fast 3s FLUX.1-schnell!
+    try:
+        raw = _call_flux1_schnell(acc_id, tok, f"{cleaned}, featuring {MASCOT_DESC}, {PAINT_STYLE}")
+        dest.write_bytes(raw)
+        logger.info("[%s] Ready via fast FLUX.1 fallback (%.1f KB)", label, len(raw) / 1024.0)
+        return dest
+    except Exception as exc_f1:
+        logger.warning("[%s] Fast FLUX.1 fallback error (%s) — trying safe FLUX.2...", label, exc_f1)
     try:
         raw = _call_flux2_klein(acc_id, tok, safe_p, width=1024, height=576, seed=seed + 50, mascot_bytes=mascot_bytes)
         dest.write_bytes(raw)
