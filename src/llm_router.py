@@ -74,7 +74,8 @@ def call_llm_json(
     if groq_key:
         strict_sys = system_prompt + " Output ONLY a single valid JSON object starting with { and ending with }. No extra prose."
         for model in GROQ_MODELS:
-            for attempt in range(2):
+            max_tries = 5 if "qwen" in model else 2
+            for attempt in range(max_tries):
                 try:
                     # Do NOT pass response_format=json_object — Groq's strict validator rejects valid reasoning outputs on gpt-oss models!
                     r = requests.post(
@@ -97,8 +98,10 @@ def call_llm_json(
                         logger.info("Generated JSON via Groq (%s)", model)
                         return parsed
                     if r.status_code == 429:
-                        logger.warning("Groq %s HTTP 429 rate-limit — waiting 12s before retry...", model)
-                        time.sleep(12.0)
+                        retry_after = float(r.headers.get("retry-after", "20") or "20")
+                        wait_s = min(max(retry_after + 2.0, 18.0), 35.0)
+                        logger.warning("Groq %s HTTP 429 (attempt %d/%d) — waiting %.0fs for TPM reset...", model, attempt + 1, max_tries, wait_s)
+                        time.sleep(wait_s)
                         continue
                     logger.warning("Groq %s HTTP %s: %s", model, r.status_code, r.text[:160])
                     break
