@@ -98,8 +98,17 @@ def _call_flux2_klein(
         headers={"Authorization": f"Bearer {tok}", "Content-Type": ctype, "User-Agent": "roughly-smart/3.0"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return _decode_cf_bytes(resp.read(), resp.headers.get("Content-Type", ""))
+    try:
+        with urllib.request.urlopen(req, timeout=35) as resp:
+            return _decode_cf_bytes(resp.read(), resp.headers.get("Content-Type", ""))
+    except urllib.error.HTTPError as err:
+        body = ""
+        try:
+            body = err.read().decode("utf-8", errors="ignore")[:240]
+        except Exception:
+            pass
+        logger.warning("Cloudflare HTTP %s detail: %s", err.code, body)
+        raise
 
 
 def _call_flux1_schnell(acc_id: str, tok: str, prompt: str) -> bytes:
@@ -111,8 +120,17 @@ def _call_flux1_schnell(acc_id: str, tok: str, prompt: str) -> bytes:
         headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "User-Agent": "roughly-smart/3.0"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return _decode_cf_bytes(resp.read(), resp.headers.get("Content-Type", ""))
+    try:
+        with urllib.request.urlopen(req, timeout=35) as resp:
+            return _decode_cf_bytes(resp.read(), resp.headers.get("Content-Type", ""))
+    except urllib.error.HTTPError as err:
+        body = ""
+        try:
+            body = err.read().decode("utf-8", errors="ignore")[:240]
+        except Exception:
+            pass
+        logger.warning("Cloudflare HTTP %s detail: %s", err.code, body)
+        raise
 
 
 def generate_mascot_reference(dest: Path) -> bytes:
@@ -124,11 +142,7 @@ def generate_mascot_reference(dest: Path) -> bytes:
 
     prompt = f"Clean centered character sheet of {MASCOT_DESC}, holding a tiny yellow doodle lightbulb, {PAINT_STYLE}"
     seed = random.randint(1000, 99999)
-    try:
-        raw = _call_flux2_klein(acc_id, tok, prompt, width=768, height=768, seed=seed)
-    except Exception as e:
-        logger.warning("FLUX.2 mascot ref failed (%s) — generating via FLUX.1-schnell", e)
-        raw = _call_flux1_schnell(acc_id, tok, prompt)
+    raw = _call_flux1_schnell(acc_id, tok, prompt)
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(raw)
@@ -162,49 +176,34 @@ def generate_paint_panel(
         f"Keep the EXACT same mascot from reference image 1. {PAINT_STYLE}"
     )
 
-    # Tier 1: FLUX.2-klein with Mascot Face-Lock (1024x576 16:9)
+    # Tier 1: Fast 3-second FLUX.1-schnell with consistent glasses-mascot description + dynamic framing
+    f1_primary = f"{cleaned}. {frame_rule} Featuring {MASCOT_DESC}. {PAINT_STYLE}"
+    f1_safe = f"Funny 2D MS Paint webcomic scene of {MASCOT_DESC} reacting dramatically with wide eyes, {frame_rule} {PAINT_STYLE}"
+
     try:
-        raw = _call_flux2_klein(acc_id, tok, primary, width=1024, height=576, seed=seed, mascot_bytes=mascot_bytes)
+        raw = _call_flux1_schnell(acc_id, tok, f1_primary)
         dest.write_bytes(raw)
-        logger.info("[%s] Ready via FLUX.2 Mascot-Lock (%.1f KB)", label, len(raw) / 1024.0)
+        logger.info("[%s] Ready via fast FLUX.1 Mascot (%.1f KB)", label, len(raw) / 1024.0)
         return dest
-    except urllib.error.HTTPError as err:
-        if err.code == 429:
-            raise RuntimeError("Cloudflare 429 quota exhausted!") from err
-        logger.warning("[%s] Tier-1 FLUX.2 HTTP %s — retrying Tier-2 safe mascot prompt...", label, err.code)
-        time.sleep(1.0)
-    except Exception as exc:
-        logger.warning("[%s] Tier-1 FLUX.2 error (%s) — retrying Tier-2...", label, exc)
+    except Exception as exc1:
+        logger.warning("[%s] Tier-1 FLUX.1 error (%s) — retrying guaranteed-safe mascot prompt...", label, exc1)
         time.sleep(1.0)
 
-    # Tier 2: Only retry FLUX.2 on HTTP 400 (safety filter); on timeout, skip straight to fast 3s FLUX.1-schnell!
+    # Tier 2: Guaranteed-safe FLUX.1 mascot prompt
     try:
-        raw = _call_flux1_schnell(acc_id, tok, f"{cleaned}, featuring {MASCOT_DESC}, {PAINT_STYLE}")
+        raw = _call_flux1_schnell(acc_id, tok, f1_safe)
         dest.write_bytes(raw)
-        logger.info("[%s] Ready via fast FLUX.1 fallback (%.1f KB)", label, len(raw) / 1024.0)
+        logger.info("[%s] Ready via FLUX.1 Safe Mascot (%.1f KB)", label, len(raw) / 1024.0)
         return dest
-    except Exception as exc_f1:
-        logger.warning("[%s] Fast FLUX.1 fallback error (%s) — trying safe FLUX.2...", label, exc_f1)
-    try:
-        raw = _call_flux2_klein(acc_id, tok, safe_p, width=1024, height=576, seed=seed + 50, mascot_bytes=mascot_bytes)
-        dest.write_bytes(raw)
-        logger.info("[%s] Ready via FLUX.2 Tier-2 Safe (%.1f KB)", label, len(raw) / 1024.0)
-        return dest
-    except urllib.error.HTTPError as err:
-        if err.code == 429:
-            raise RuntimeError("Cloudflare 429 quota exhausted!") from err
-        logger.warning("[%s] Tier-2 FLUX.2 HTTP %s — falling back to FLUX.1-schnell...", label, err.code)
-        time.sleep(1.0)
-    except Exception as exc:
-        logger.warning("[%s] Tier-2 error (%s) — falling back to FLUX.1-schnell...", label, exc)
-        time.sleep(1.0)
+    except Exception as exc2:
+        logger.warning("[%s] Tier-2 FLUX.1 error (%s) — rescuing panel via free Pixabay photo...", label, exc2)
 
-    # Tier 3: FLUX.1-schnell with guaranteed-clean safe_p (immune to HTTP 400 safety filters!)
-    raw = _call_flux1_schnell(acc_id, tok, f"Funny 2D MS Paint webcomic scene of {MASCOT_DESC} reacting dramatically with wide eyes and raised eyebrows, {PAINT_STYLE}")
-    dest.write_bytes(raw)
-    logger.info("[%s] Ready via FLUX.1-schnell fallback (%.1f KB)", label, len(raw) / 1024.0)
-    return dest
-
+    # Tier 3: Zero-crash Pixabay rescue fallback (if Cloudflare daily quota runs out mid-video!)
+    rescue_q = " ".join(re.findall(r"[a-zA-Z]{4,}", cleaned)[:3]) or "history mystery"
+    rescued = fetch_stock_photo(rescue_q, dest, set(), label=f"{label}_rescue")
+    if rescued:
+        return rescued
+    raise RuntimeError(f"Cloudflare quota/error on {label} and Pixabay rescue unavailable.")
 
 def create_title_card(number: int, heading: str, dest: Path) -> Path:
     img = Image.new("RGB", (1920, 1080), "#FAF9F6")
