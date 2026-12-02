@@ -84,7 +84,7 @@ Return ONLY strictly valid JSON with ALL 5 items in "outline":
     for attempt in range(2):
         data = call_llm_json(
             system_prompt="You are a viral YouTube comedy-explainer planner. Return ONLY valid JSON with all 5 real countdown items.",
-            user_prompt=prompt,
+            user_prompt=prompt + get_ceo_radar_hint(),
             temperature=0.80,
             max_tokens=1600,
         )
@@ -178,6 +178,31 @@ Return ONLY valid JSON with ALL 5 beats (42-55 spoken words each):
         logger.warning("Entry #%d attempt %d returned %d beats — retrying...", entry_num, attempt + 1, len(beats))
         time.sleep(3.0)
     raise ValueError(f"Failed to generate beats for Entry #{entry_num}")
+
+
+
+def get_ceo_radar_hint() -> str:
+    """Reads Master Empire CEO v6.0 directives & 8-Niche Competitor Radar angle (crash-safe)."""
+    try:
+        import json as _json
+        from pathlib import Path as _Path
+        p = _Path("config/ceo_directives.json")
+        if not p.exists():
+            return ""
+        d = _json.loads(p.read_text(encoding="utf-8"))
+        parts: list[str] = []
+        angle = str((d.get("radar_opportunity") or {}).get("recommended_angle") or "").strip()
+        if angle:
+            parts.append(f"TRENDING NICHE DEMAND (100% original long-form smart explainer, NEVER copy): {angle}")
+        winners = [str(w) for w in (d.get("winner_hooks") or [])[-3:] if w]
+        if winners:
+            parts.append("PROVEN WINNER HOOKS TO EMULATE: " + " | ".join(winners))
+        avoids = [str(a) for a in (d.get("avoid_lessons") or [])[-3:] if a]
+        if avoids:
+            parts.append("AVOID: " + " | ".join(avoids))
+        return ("\n" + "\n".join(parts)) if parts else ""
+    except Exception:
+        return ""
 
 
 def generate_longform_script(
