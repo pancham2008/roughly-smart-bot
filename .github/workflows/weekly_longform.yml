@@ -1,9 +1,8 @@
 name: Roughly Smart Long-Form Video (2x/Week)
 
 on:
-  schedule:
-    # Wednesday & Sunday at 11:00 AM IST (05:30 UTC) — safely staggered from evening Shorts
-    - cron: '30 5 * * 0,3'
+  # schedule:
+  #   - cron: '45 12 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
