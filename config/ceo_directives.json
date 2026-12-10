@@ -1,56 +1,42 @@
 {
-  "schema_version": "6.0.1-repetition-guard",
-  "updated_utc": "2026-12-09T11:01:22Z",
+  "schema_version": "6.1.0-antislop-bridge",
+  "updated_utc": "2026-12-10T11:01:12Z",
   "channel": "Roughly Smart",
   "confidence": 0.5,
   "confidence_reason": "very small sample (<3 videos)",
   "latest_verdict": "NORMAL",
-  "latest_views": 0,
-  "avg_views": 1.0,
+  "slop_risk": "LOW",
+  "latest_views": 4,
+  "avg_views": 2.5,
+  "banned_topics": [],
   "winner_hooks": [],
   "avoid_lessons": [],
+  "radar_hint": "Banned and Controversial Foods",
   "radar_opportunity": {
     "niche_label": "Long-Form Smart Animated Explainers",
     "recommended_angle": "Banned and Controversial Foods",
     "top_outliers": [
       {
         "title": "Banned and Controversial Foods",
-        "views": 10429291,
-        "views_per_hour": 438.8,
-        "outlier_multiplier": 13.34,
+        "views": 10431943,
+        "views_per_hour": 438.4,
+        "outlier_multiplier": 13.17,
         "source_handle": "@SamONellaAcademy"
       },
       {
         "title": "Pliny Explains it All: The Historia Naturalis Abridged (Books I-II)",
-        "views": 9542557,
-        "views_per_hour": 556.8,
-        "outlier_multiplier": 12.21,
+        "views": 9544319,
+        "views_per_hour": 556.1,
+        "outlier_multiplier": 12.05,
         "source_handle": "@SamONellaAcademy"
       }
     ],
     "originality_rule": "NEVER copy competitor script or visuals — create a 100% original angle inspired by this niche demand."
   },
-  "packaging_rules": {
-    "mobile_title_max_chars": 42,
-    "banned_vague_words": [
-      "amazing",
-      "incredible",
-      "insane",
-      "crazy",
-      "ultimate",
-      "secret",
-      "mindblowing"
-    ],
-    "single_biggest_fix": "HOOK: Weakest=CURIOSITY (43/100)"
-  },
-  "repetition_guard": {
-    "status": "CLEAN",
-    "banned_titles": [],
-    "avoid_patterns": []
-  },
   "phase2_rules": [
     "Open with 0-2.5s Four-S curiosity hook",
     "Trigger visual punch-in at 3.0s and rehook at 20s",
-    "End with seamless loop or polarizing 1-line CTA"
+    "End with seamless loop or polarizing 1-line CTA",
+    "Rotate pillar, visual style, and voice every upload — zero consecutive repeats"
   ]
 }
